@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect, useRef } from 'react'
 import Header from './components/Header'
 import AboutPage from './pages/AboutPage'
@@ -6,7 +6,8 @@ import FleetPage from './pages/FleetPage'
 import HomePage from './pages/HomePage'
 import JoinPage from './pages/JoinPage'
 import SponsorsPage from './pages/SponsorsPage'
-import TeamPage from './pages/TeamPage'
+import TeamPage, { TeamProfilePage } from './pages/TeamPage'
+import { findOfficer } from './pages/teamMembers'
 
 const pageTitles: Record<string, string> = {
   '/': 'Santa Barbara Aeronautics',
@@ -18,20 +19,29 @@ const pageTitles: Record<string, string> = {
 }
 
 function App() {
-  const location = useLocation()
-  const previousPath = useRef(location.pathname)
+  const { pathname, hash } = useLocation()
+  const previousPath = useRef(pathname)
+  const rosterAnchor = pathname === '/team' && hash.startsWith('#officer-') ? hash.slice(1) : ''
 
   useEffect(() => {
-    document.title = pageTitles[location.pathname] ?? 'Santa Barbara Aeronautics'
-    window.scrollTo({ top: 0, behavior: 'instant' })
-    if (previousPath.current !== location.pathname) {
-      previousPath.current = location.pathname
+    const officer = findOfficer(matchPath('/team/:memberSlug', pathname)?.params.memberSlug)
+    document.title = officer
+      ? `${officer.name} — Santa Barbara Aeronautics`
+      : pageTitles[pathname] ?? 'Santa Barbara Aeronautics'
+
+    const rosterLink = rosterAnchor ? document.getElementById(rosterAnchor) : null
+    if (rosterLink) rosterLink.scrollIntoView({ block: 'center', behavior: 'instant' })
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+
+    if (rosterLink || previousPath.current !== pathname) {
+      previousPath.current = pathname
       const frame = requestAnimationFrame(() => {
-        document.getElementById('main-content')?.focus({ preventScroll: true })
+        const target = rosterLink ?? document.getElementById('main-content')
+        target?.focus({ preventScroll: true })
       })
       return () => cancelAnimationFrame(frame)
     }
-  }, [location.pathname])
+  }, [pathname, rosterAnchor])
 
   return (
     <div className="site-shell">
@@ -42,6 +52,7 @@ function App() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/our-fleet" element={<FleetPage />} />
         <Route path="/team" element={<TeamPage />} />
+        <Route path="/team/:memberSlug" element={<TeamProfilePage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/sponsors" element={<SponsorsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
